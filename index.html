@@ -93,7 +93,6 @@
   </div>
   <div id="map"></div>
 </div>
-
 <script>
 const locations = {
   cts: { name: "新千歲機場 CTS", lat: 42.7752, lng: 141.6928 },
@@ -104,7 +103,6 @@ const locations = {
   outlet: { name: "三井Outlet Park 札幌北廣島", lat: 42.968, lng: 141.520 },
   dome: { name: "札幌巨蛋 (BTS)", lat: 43.0152, lng: 141.4098 }
 };
-
 const days = [
   {
     id: 23,
@@ -122,28 +120,9 @@ const days = [
     hotel: "已預約酒店（十勝川溫泉區，新淨大間、一泊兩食更佳）",
     yt: "",
     path: ["cts", "tokachi"]
-  },
-  {
-    id: 24,
-    date: "3月24日",
-    stay: "釧路",
-    route: "十勝川溫泉 → 釧路",
-    hours: "約 1.5 – 2 小時",
-    gmap: "https://www.google.com/maps/dir/Tokachigawa+Onsen/Kushiro",
-    main: "早上出發去釧路，下午開始逛和商市場。",
-    food: "和商市場「勝手丼」：自己選毛蟹、海膽、帶子、三文魚、油甘魚等刺身，實惠種類多，本地人多。",
-    recs: [
-      { cat: "必去", items: ["釧路和商市場 (Washo Market) — 勝手丼，8:00-17:00，週日通常休息", "附近還有其他海鮮店"] },
-      { cat: "超市", items: ["釧路當地超市或 MaxValu / AEON 補貨生鮮、壽司"] }
-    ],
-    hotel: "已預約酒店（釧路，方便去市場）",
-    yt: "",
-    path: ["tokachi", "kushiro"]
   }
 ];
-
 let map, markers = {}, polylines = [];
-
 function initMap() {
   map = new google.maps.Map(document.getElementById("map"), {
     center: { lat: 43.0, lng: 142.8 },
@@ -152,7 +131,6 @@ function initMap() {
     streetViewControl: false,
     fullscreenControl: true
   });
-
   Object.entries(locations).forEach(([key, loc]) => {
     const marker = new google.maps.Marker({
       position: { lat: loc.lat, lng: loc.lng },
@@ -172,12 +150,10 @@ function initMap() {
     markers[key] = marker;
   });
 }
-
 function clearPolylines() {
   polylines.forEach(p => p.setMap(null));
   polylines = [];
 }
-
 function highlightPath(pathKeys) {
   clearPolylines();
   if (!pathKeys || pathKeys.length < 2) {
@@ -198,12 +174,10 @@ function highlightPath(pathKeys) {
     map: map
   });
   polylines.push(polyline);
-
   const bounds = new google.maps.LatLngBounds();
   path.forEach(p => bounds.extend(p));
   map.fitBounds(bounds, { top: 40, bottom: 40, left: 40, right: 40 });
 }
-
 function renderButtons() {
   const container = document.getElementById('day-buttons');
   days.forEach(day => {
@@ -214,7 +188,6 @@ function renderButtons() {
     container.appendChild(btn);
   });
 }
-
 function selectDay(id) {
   document.querySelectorAll('.day-btn').forEach((b, i) => {
     b.classList.toggle('active', days[i].id === id);
@@ -223,7 +196,6 @@ function selectDay(id) {
   showDetails(day);
   highlightPath(day.path);
 }
-
 function showDetails(day) {
   const det = document.getElementById('details');
   let recsHtml = day.recs.map(r => `
@@ -232,7 +204,6 @@ function showDetails(day) {
       <ul>${r.items.map(i => `<li>${i}</li>`).join('')}</ul>
     </div>
   `).join('');
-
   det.innerHTML = `
     <div class="section">
       <h3>主要安排</h3>
@@ -258,13 +229,11 @@ function showDetails(day) {
   `;
   if (day.yt) embedYt(day.id, day.yt);
 }
-
 function updateYt(input, id) {
   const day = days.find(d => d.id === id);
   day.yt = input.value.trim();
   embedYt(id, day.yt);
 }
-
 function embedYt(id, videoId) {
   const container = document.getElementById(`yt-${id}`);
   if (videoId && videoId.length > 5) {
@@ -273,13 +242,10 @@ function embedYt(id, videoId) {
     container.innerHTML = '';
   }
 }
-
 window.initMap = initMap;
 renderButtons();
 selectDay(23);
 </script>
-<script async defer
-  src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBAICNoJHwwL8Pd-tnIYkthGbJQ05ibou4&callback=initMap">
-</script>
+<script async defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDzlXW-GUY2-NWYdR7EGUAjdmEGWqDTnso&callback=initMap"></script>
 </body>
 </html>
