@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>北海道自駕行程 2027.3.23-28 | 家庭慢遊</title>
+<style>
+  :root {
+    --bg: #f7f5f2;
+    --card: #ffffff;
+    --accent: #e67e22;
+    --accent-dark: #d35400;
+    --text: #2c3e50;
+    --muted: #7f8c8d;
+    --border: #e8e4df;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
+    background: #f7f5f2;
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+  }
+  #app { display: flex; height: 100vh; }
+  #sidebar {
+    width: 400px;
+    background: var(--card);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 20px;
+    z-index: 10;
+  }
+  #map { flex: 1; height: 100vh; }
+  h1 { font-size: 1.45rem; margin-bottom: 6px; color: var(--accent-dark); }
+  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 18px; }
+  .day-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    background: #f8f6f3;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .day-btn:hover { background: #fff3e6; border-color: var(--accent); transform: translateX(4px); }
+  .day-btn.active { background: var(--accent); color: white; border-color: var(--accent); transform: translateX(6px); box-shadow: 0 4px 12px rgba(230,126,34,0.3); }
+  .day-btn .date { font-weight: 700; }
+  .day-btn .place { font-size: 0.82rem; opacity: 0.85; }
+  #details { margin-top: 16px; }
+  .section { margin-bottom: 18px; }
+  .section h3 {
+    font-size: 1rem;
+    color: var(--accent-dark);
+    margin-bottom: 6px;
+    padding-bottom: 3px;
+    border-bottom: 2px solid var(--accent);
+  }
+  .route-link {
+    display: inline-block;
+    background: #3498db;
+    color: white;
+    padding: 7px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 0.88rem;
+    margin-top: 6px;
+  }
+  .route-link:hover { background: #2980b9; }
+  ul { padding-left: 18px; }
+  li { margin-bottom: 5px; line-height: 1.45; }
+  .hotel-box { background: #fff8f0; border-left: 4px solid var(--accent); padding: 12px; border-radius: 8px; }
+  .youtube-input { width: 100%; padding: 8px; margin-top: 8px; border: 1px solid var(--border); border-radius: 6px; }
+  .yt-embed { width: 100%; height: 160px; margin-top: 10px; border-radius: 8px; }
+  .highlight { background: #fff3cd; padding: 2px 6px; border-radius: 4px; }
+  @media (max-width: 900px) {
+    #app { flex-direction: column; }
+    #sidebar { width: 100%; height: 48vh; border-right: none; border-bottom: 1px solid var(--border); }
+    #map { height: 52vh; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <h1>北海道家庭自駕慢遊</h1>
+    <div class="subtitle">2027年3月23日 – 28日<br>三人成年人 · CTS進出 · 本地人多、海鮮牛肉溫泉為主</div>
+    <div id="day-buttons"></div>
+    <div id="details"></div>
+  </div>
+  <div id="map"></div>
+</div>
+
+<script>
+const locations = {
+  cts: { name: "新千歲機場 CTS", lat: 42.7752, lng: 141.6928 },
+  tokachi: { name: "十勝川溫泉 / 士幌町", lat: 42.9366, lng: 143.3017 },
+  kushiro: { name: "釧路", lat: 42.9850, lng: 144.3817 },
+  obihiro: { name: "帶廣", lat: 42.9230, lng: 143.1970 },
+  kitahiroshima: { name: "北廣島", lat: 42.9758, lng: 141.5672 },
+  outlet: { name: "三井Outlet Park 札幌北廣島", lat: 42.968, lng: 141.520 },
+  dome: { name: "札幌巨蛋 (BTS)", lat: 43.0152, lng: 141.4098 }
+};
+
+const days = [
+  {
+    id: 23,
+    date: "3月23日",
+    stay: "士幌町 / 十勝川溫泉",
+    route: "CTS → 十勝川溫泉",
+    hours: "約 2 小時",
+    gmap: "https://www.google.com/maps/dir/New+Chitose+Airport/Tokachigawa+Onsen",
+    main: "13:50 抵埗取車後直去十勝，輕鬆入住泡溫泉休息。",
+    food: "十勝牛（厚切牛排或燒肉）、十勝豚丼、當地蔬菜、奶酪產品。",
+    recs: [
+      { cat: "超市 / 市場", items: ["帶廣 AEON 或當地超市買新鮮牛肉、豬肉、蔬菜", "JA 直販所 / 產直市場（本地人多）", "可找業務超市 (Gyomu Super) 或類似平價超市"] },
+      { cat: "景點", items: ["十勝川溫泉足湯", "附近牧場或奶酪工房（視酒店位置）"] }
+    ],
+    hotel: "已預約酒店（十勝川溫泉區，新淨大間、一泊兩食更佳）",
+    yt: "",
+    path: ["cts", "tokachi"]
+  },
+  {
+    id: 24,
+    date: "3月24日",
+    stay: "釧路",
+    route: "十勝川溫泉 → 釧路",
+    hours: "約 1.5 – 2 小時",
+    gmap: "https://www.google.com/maps/dir/Tokachigawa+Onsen/Kushiro",
+    main: "早上出發去釧路，下午開始逛和商市場。",
+    food: "和商市場「勝手丼」：自己選毛蟹、海膽、帶子、三文魚、油甘魚等刺身，實惠種類多，本地人多。",
+    recs: [
+      { cat: "必去", items: ["釧路和商市場 (Washo Market) — 勝手丼，8:00-17:00，週日通常休息", "附近還有其他海鮮店"] },
+      { cat: "超市", items: ["釧路當地超市或 MaxValu / AEON 補貨生鮮、壽司"] }
+    ],
+    hotel: "已預約酒店（釧路，方便去市場）",
+    yt: "",
+    path: ["tokachi", "kushiro"]
+  }
+];
+
+let map, markers = {}, polylines = [];
+
+function initMap() {
+  map = new google.maps.Map(document.getElementById("map"), {
+    center: { lat: 43.0, lng: 142.8 },
+    zoom: 7,
+    mapTypeControl: false,
+    streetViewControl: false,
+    fullscreenControl: true
+  });
+
+  Object.entries(locations).forEach(([key, loc]) => {
+    const marker = new google.maps.Marker({
+      position: { lat: loc.lat, lng: loc.lng },
+      map: map,
+      title: loc.name,
+      icon: {
+        path: google.maps.SymbolPath.CIRCLE,
+        scale: 8,
+        fillColor: "#e67e22",
+        fillOpacity: 1,
+        strokeWeight: 2,
+        strokeColor: "#fff"
+      }
+    });
+    const info = new google.maps.InfoWindow({ content: `<b>${loc.name}</b>` });
+    marker.addListener("click", () => info.open(map, marker));
+    markers[key] = marker;
+  });
+}
+
+function clearPolylines() {
+  polylines.forEach(p => p.setMap(null));
+  polylines = [];
+}
+
+function highlightPath(pathKeys) {
+  clearPolylines();
+  if (!pathKeys || pathKeys.length < 2) {
+    if (pathKeys && pathKeys[0]) {
+      const loc = locations[pathKeys[0]];
+      map.setCenter({ lat: loc.lat, lng: loc.lng });
+      map.setZoom(11);
+    }
+    return;
+  }
+  const path = pathKeys.map(k => ({ lat: locations[k].lat, lng: locations[k].lng }));
+  const polyline = new google.maps.Polyline({
+    path: path,
+    geodesic: true,
+    strokeColor: "#e67e22",
+    strokeOpacity: 0.9,
+    strokeWeight: 5,
+    map: map
+  });
+  polylines.push(polyline);
+
+  const bounds = new google.maps.LatLngBounds();
+  path.forEach(p => bounds.extend(p));
+  map.fitBounds(bounds, { top: 40, bottom: 40, left: 40, right: 40 });
+}
+
+function renderButtons() {
+  const container = document.getElementById('day-buttons');
+  days.forEach(day => {
+    const btn = document.createElement('button');
+    btn.className = 'day-btn';
+    btn.innerHTML = `<div class="date">${day.date}</div><div class="place">${day.stay}</div>`;
+    btn.onclick = () => selectDay(day.id);
+    container.appendChild(btn);
+  });
+}
+
+function selectDay(id) {
+  document.querySelectorAll('.day-btn').forEach((b, i) => {
+    b.classList.toggle('active', days[i].id === id);
+  });
+  const day = days.find(d => d.id === id);
+  showDetails(day);
+  highlightPath(day.path);
+}
+
+function showDetails(day) {
+  const det = document.getElementById('details');
+  let recsHtml = day.recs.map(r => `
+    <div class="section">
+      <h3>${r.cat}</h3>
+      <ul>${r.items.map(i => `<li>${i}</li>`).join('')}</ul>
+    </div>
+  `).join('');
+
+  det.innerHTML = `
+    <div class="section">
+      <h3>主要安排</h3>
+      <p>${day.main}</p>
+    </div>
+    <div class="section">
+      <h3>路程</h3>
+      <p><span class="highlight">${day.route}</span><br>車程：${day.hours}</p>
+      <a class="route-link" href="${day.gmap}" target="_blank" rel="noopener">在 Google Maps 打開路線 →</a>
+    </div>
+    <div class="section">
+      <h3>當地特色美食</h3>
+      <p>${day.food}</p>
+    </div>
+    ${recsHtml}
+    <div class="section hotel-box">
+      <h3>酒店情報</h3>
+      <p>${day.hotel}</p>
+      <p style="margin-top:8px;font-size:0.9rem;color:#666;">可加入 YouTube 影片（貼上影片ID）：</p>
+      <input class="youtube-input" type="text" placeholder="YouTube 影片 ID" value="${day.yt}" onchange="updateYt(this, ${day.id})">
+      <div id="yt-${day.id}"></div>
+    </div>
+  `;
+  if (day.yt) embedYt(day.id, day.yt);
+}
+
+function updateYt(input, id) {
+  const day = days.find(d => d.id === id);
+  day.yt = input.value.trim();
+  embedYt(id, day.yt);
+}
+
+function embedYt(id, videoId) {
+  const container = document.getElementById(`yt-${id}`);
+  if (videoId && videoId.length > 5) {
+    container.innerHTML = `<iframe class="yt-embed" src="https://www.youtube.com/embed/${videoId}" frameborder="0" allowfullscreen></iframe>`;
+  } else {
+    container.innerHTML = '';
+  }
+}
+
+window.initMap = initMap;
+renderButtons();
+selectDay(23);
+</script>
+<script async defer
+  src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBAICNoJHwwL8Pd-tnIYkthGbJQ05ibou4&callback=initMap">
+</script>
+</body>
+</html>
