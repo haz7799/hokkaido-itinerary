@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>北海道自駕行程 2027.3.23-28 | 家庭慢遊</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
   :root {
     --bg: #f7f5f2;
@@ -24,62 +27,56 @@
   }
   #app { display: flex; height: 100vh; }
   #sidebar {
-    width: 400px;
+    width: 420px;
     background: var(--card);
     border-right: 1px solid var(--border);
     overflow-y: auto;
-    padding: 20px;
+    padding: 16px;
     z-index: 10;
   }
   #map { flex: 1; height: 100vh; }
-  h1 { font-size: 1.45rem; margin-bottom: 6px; color: var(--accent-dark); }
-  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 18px; }
+  h1 { font-size: 1.35rem; margin-bottom: 4px; color: var(--accent-dark); }
+  .subtitle { color: var(--muted); font-size: 0.8rem; margin-bottom: 12px; }
+  .toolbar { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .toolbar button {
+    padding: 6px 10px; border: 1px solid var(--border); background: #fff; border-radius: 6px;
+    cursor: pointer; font-size: 0.8rem;
+  }
+  .toolbar button:hover { background: #fff3e6; border-color: var(--accent); }
   .day-btn {
-    display: block;
-    width: 100%;
-    text-align: left;
-    padding: 12px 14px;
-    margin-bottom: 8px;
-    background: #f8f6f3;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    cursor: pointer;
-    transition: all 0.18s ease;
+    display: block; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 6px;
+    background: #f8f6f3; border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+    transition: all 0.15s ease;
   }
-  .day-btn:hover { background: #fff3e6; border-color: var(--accent); transform: translateX(4px); }
-  .day-btn.active { background: var(--accent); color: white; border-color: var(--accent); transform: translateX(6px); box-shadow: 0 4px 12px rgba(230,126,34,0.3); }
-  .day-btn .date { font-weight: 700; }
-  .day-btn .place { font-size: 0.82rem; opacity: 0.85; }
-  #details { margin-top: 16px; }
-  .section { margin-bottom: 18px; }
+  .day-btn:hover { background: #fff3e6; border-color: var(--accent); }
+  .day-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+  .day-btn .date { font-weight: 700; font-size: 0.9rem; }
+  .day-btn .place { font-size: 0.78rem; opacity: 0.85; }
+  #details { margin-top: 12px; }
+  .section { margin-bottom: 14px; }
   .section h3 {
-    font-size: 1rem;
-    color: var(--accent-dark);
-    margin-bottom: 6px;
-    padding-bottom: 3px;
-    border-bottom: 2px solid var(--accent);
+    font-size: 0.95rem; color: var(--accent-dark); margin-bottom: 4px;
+    padding-bottom: 2px; border-bottom: 2px solid var(--accent);
   }
+  .editable { background: #fffef8; border: 1px dashed #ddd; padding: 6px 8px; border-radius: 6px; min-height: 1.4em; }
+  .editable:focus { outline: 2px solid var(--accent); background: #fff; }
   .route-link {
-    display: inline-block;
-    background: #3498db;
-    color: white;
-    padding: 7px 14px;
-    border-radius: 8px;
-    text-decoration: none;
-    font-size: 0.88rem;
-    margin-top: 6px;
+    display: inline-block; background: #3498db; color: white; padding: 6px 12px;
+    border-radius: 6px; text-decoration: none; font-size: 0.82rem; margin-top: 4px;
   }
-  .route-link:hover { background: #2980b9; }
-  ul { padding-left: 18px; }
-  li { margin-bottom: 5px; line-height: 1.45; }
-  .hotel-box { background: #fff8f0; border-left: 4px solid var(--accent); padding: 12px; border-radius: 8px; }
-  .youtube-input { width: 100%; padding: 8px; margin-top: 8px; border: 1px solid var(--border); border-radius: 6px; }
-  .yt-embed { width: 100%; height: 160px; margin-top: 10px; border-radius: 8px; }
-  .highlight { background: #fff3cd; padding: 2px 6px; border-radius: 4px; }
+  ul { padding-left: 16px; }
+  li { margin-bottom: 4px; line-height: 1.4; font-size: 0.88rem; }
+  .hotel-box { background: #fff8f0; border-left: 4px solid var(--accent); padding: 10px; border-radius: 6px; }
+  .status { font-size: 0.75rem; color: #27ae60; margin-left: 6px; }
   @media (max-width: 900px) {
     #app { flex-direction: column; }
-    #sidebar { width: 100%; height: 48vh; border-right: none; border-bottom: 1px solid var(--border); }
-    #map { height: 52vh; }
+    #sidebar { width: 100%; height: 50vh; }
+    #map { height: 50vh; }
+  }
+  @media print {
+    #map, .toolbar, .day-btn { display: none !important; }
+    #sidebar { width: 100%; height: auto; overflow: visible; }
+    body { height: auto; overflow: visible; }
   }
 </style>
 </head>
@@ -87,13 +84,29 @@
 <div id="app">
   <div id="sidebar">
     <h1>北海道家庭自駕慢遊</h1>
-    <div class="subtitle">2027年3月23日 – 28日<br>三人成年人 · CTS進出 · 本地人多、海鮮牛肉溫泉為主</div>
+    <div class="subtitle">2027年3月23日 – 28日 · 三人成年人 · CTS進出</div>
+    <div class="toolbar">
+      <button onclick="saveToFirebase()">儲存到雲端</button>
+      <button onclick="loadFromFirebase()">從雲端載入</button>
+      <button onclick="exportPDF()">匯出 PDF</button>
+      <span class="status" id="status"></span>
+    </div>
     <div id="day-buttons"></div>
     <div id="details"></div>
   </div>
   <div id="map"></div>
 </div>
 <script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCihRQBRnV-9nOit3iGI7lbK5gjPgUnMkA",
+  authDomain: "hokkaido-itinerary-mu.firebaseapp.com",
+  projectId: "hokkaido-itinerary-mu",
+  storageBucket: "hokkaido-itinerary-mu.firebasestorage.app",
+  messagingSenderId: "340855805906",
+  appId: "1:340855805906:web:a0396a04bd29f1af4e1a0b"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
 const locations = {
   cts: { name: "新千歲機場 CTS", lat: 42.7752, lng: 141.6928 },
   tokachi: { name: "十勝川溫泉 / 士幌町", lat: 42.9366, lng: 143.3017 },
@@ -103,7 +116,7 @@ const locations = {
   outlet: { name: "三井Outlet Park 札幌北廣島", lat: 42.968, lng: 141.520 },
   dome: { name: "札幌巨蛋 (BTS)", lat: 43.0152, lng: 141.4098 }
 };
-const days = [
+let days = [
   {
     id: 23,
     date: "3月23日",
@@ -114,15 +127,97 @@ const days = [
     main: "13:50 抵埗取車後直去十勝，輕鬆入住泡溫泉休息。",
     food: "十勝牛（厚切牛排或燒肉）、十勝豚丼、當地蔬菜、奶酪產品。",
     recs: [
-      { cat: "超市 / 市場", items: ["帶廣 AEON 或當地超市買新鮮牛肉、豬肉、蔬菜", "JA 直販所 / 產直市場（本地人多）", "可找業務超市 (Gyomu Super) 或類似平價超市"] },
-      { cat: "景點", items: ["十勝川溫泉足湯", "附近牧場或奶酪工房（視酒店位置）"] }
+      { cat: "超市 / 市場", items: ["帶廣 AEON 或當地超市買新鮮牛肉、豬肉、蔬菜", "JA 直販所 / 產直市場（本地人多）", "業務超市 (Gyomu Super) 或類似平價超市"] },
+      { cat: "景點", items: ["十勝川溫泉足湯", "附近牧場或奶酪工房"] }
     ],
     hotel: "已預約酒店（十勝川溫泉區，新淨大間、一泊兩食更佳）",
     yt: "",
     path: ["cts", "tokachi"]
+  },
+  {
+    id: 24,
+    date: "3月24日",
+    stay: "釧路",
+    route: "十勝川溫泉 → 釧路",
+    hours: "約 1.5 – 2 小時",
+    gmap: "https://www.google.com/maps/dir/Tokachigawa+Onsen/Kushiro",
+    main: "早上出發去釧路，下午開始逛和商市場。",
+    food: "和商市場「勝手丼」：自己選毛蟹、海膽、帶子、三文魚、油甘魚等刺身，實惠種類多，本地人多。",
+    recs: [
+      { cat: "必去", items: ["釧路和商市場 (Washo Market) — 勝手丼，8:00-17:00", "附近其他海鮮店"] },
+      { cat: "超市", items: ["釧路當地超市或 MaxValu / AEON 補貨生鮮、壽司"] }
+    ],
+    hotel: "已預約酒店（釧路，方便去市場）",
+    yt: "",
+    path: ["tokachi", "kushiro"]
+  },
+  {
+    id: 25,
+    date: "3月25日",
+    stay: "釧路",
+    route: "全日釧路",
+    hours: "休息日",
+    gmap: "https://www.google.com/maps/search/Kushiro+Washo+Market",
+    main: "全日釧路：再吃海鮮、超市補給、休息泡溫泉。",
+    food: "繼續吃毛蟹、海膽、鮭魚卵、各種貝類刺身。超市也有現成壽司和生鮮。",
+    recs: [
+      { cat: "市場 / 超市", items: ["再去和商市場或其他本地生鮮市場", "超市買三文魚、帶子、蟹等", "本地人多的生果蔬菜市場"] }
+    ],
+    hotel: "同24日酒店",
+    yt: "",
+    path: ["kushiro"]
+  },
+  {
+    id: 26,
+    date: "3月26日",
+    stay: "北廣島",
+    route: "釧路 → 帶廣午餐 → 北廣島",
+    hours: "約 4 – 4.5 小時（含午餐）",
+    gmap: "https://www.google.com/maps/dir/Kushiro/Obihiro/Kitahiroshima",
+    main: "早上釧路出發，中午在帶廣休息／午餐，傍晚抵達北廣島入住。",
+    food: "帶廣豚丼（豚丼發源地，平價大份）。中午在駅前或超市解決。",
+    recs: [
+      { cat: "午餐推薦", items: ["元祖豚丼のぱんちょう (Butadon Pancho)", "豚丼のぶたはげ 或其他駅前店", "帶廣駅附近超市"] }
+    ],
+    hotel: "已預約酒店（北廣島，方便Outlet和演唱會）",
+    yt: "",
+    path: ["kushiro", "obihiro", "kitahiroshima"]
+  },
+  {
+    id: 27,
+    date: "3月27日",
+    stay: "北廣島",
+    route: "北廣島（Outlet + 札幌巨蛋）",
+    hours: "本地活動日",
+    gmap: "https://www.google.com/maps/dir/Kitahiroshima/Mitsui+Outlet+Park+Sapporo+Kitahiroshima/Sapporo+Dome",
+    main: "父母：去三井Outlet Park 札幌北廣島購物（車泊在Outlet）\n你：看 BTS 演唱會（札幌巨蛋，開場15:00 / 開演17:00）\n演唱會後在Outlet會合父母，一起回酒店。",
+    food: "Outlet美食廣場或附近超市解決。Outlet有北海道特色美食和伴手禮。",
+    recs: [
+      { cat: "活動", items: ["三井Outlet Park 札幌北廣島", "札幌巨蛋 BTS ARIRANG 演唱會"] }
+    ],
+    hotel: "同26日酒店",
+    yt: "",
+    path: ["kitahiroshima", "outlet", "dome"]
+  },
+  {
+    id: 28,
+    date: "3月28日",
+    stay: "—",
+    route: "北廣島 → CTS",
+    hours: "約 25 – 30 分鐘",
+    gmap: "https://www.google.com/maps/dir/Kitahiroshima/New+Chitose+Airport",
+    main: "早上可再去Outlet補貨（如需要），下午返CTS（16:40起飛）。",
+    food: "可在Outlet或CTS附近超市再買海鮮、肉類或伴手禮帶回。",
+    recs: [
+      { cat: "最後補貨", items: ["三井Outlet Park", "CTS機場附近超市或伴手禮店"] }
+    ],
+    hotel: "無住宿",
+    yt: "",
+    path: ["kitahiroshima", "cts"]
   }
 ];
 let map, markers = {}, polylines = [];
+let currentDayId = 23;
 function initMap() {
   map = new google.maps.Map(document.getElementById("map"), {
     center: { lat: 43.0, lng: 142.8 },
@@ -138,7 +233,7 @@ function initMap() {
       title: loc.name,
       icon: {
         path: google.maps.SymbolPath.CIRCLE,
-        scale: 8,
+        scale: 7,
         fillColor: "#e67e22",
         fillOpacity: 1,
         strokeWeight: 2,
@@ -157,7 +252,7 @@ function clearPolylines() {
 function highlightPath(pathKeys) {
   clearPolylines();
   if (!pathKeys || pathKeys.length < 2) {
-    if (pathKeys && pathKeys[0]) {
+    if (pathKeys && pathKeys[0] && locations[pathKeys[0]]) {
       const loc = locations[pathKeys[0]];
       map.setCenter({ lat: loc.lat, lng: loc.lng });
       map.setZoom(11);
@@ -180,67 +275,110 @@ function highlightPath(pathKeys) {
 }
 function renderButtons() {
   const container = document.getElementById('day-buttons');
+  container.innerHTML = '';
   days.forEach(day => {
     const btn = document.createElement('button');
-    btn.className = 'day-btn';
+    btn.className = 'day-btn' + (day.id === currentDayId ? ' active' : '');
     btn.innerHTML = `<div class="date">${day.date}</div><div class="place">${day.stay}</div>`;
     btn.onclick = () => selectDay(day.id);
     container.appendChild(btn);
   });
 }
 function selectDay(id) {
-  document.querySelectorAll('.day-btn').forEach((b, i) => {
-    b.classList.toggle('active', days[i].id === id);
-  });
+  currentDayId = id;
+  renderButtons();
   const day = days.find(d => d.id === id);
   showDetails(day);
   highlightPath(day.path);
 }
 function showDetails(day) {
   const det = document.getElementById('details');
-  let recsHtml = day.recs.map(r => `
+  let recsHtml = (day.recs || []).map((r, ri) => `
     <div class="section">
-      <h3>${r.cat}</h3>
-      <ul>${r.items.map(i => `<li>${i}</li>`).join('')}</ul>
+      <h3 contenteditable="true" onblur="updateRecCat(${day.id}, ${ri}, this.innerText)">${r.cat}</h3>
+      <ul>${(r.items || []).map((item, ii) => `<li contenteditable="true" onblur="updateRecItem(${day.id}, ${ri}, ${ii}, this.innerText)">${item}</li>`).join('')}</ul>
     </div>
   `).join('');
   det.innerHTML = `
     <div class="section">
       <h3>主要安排</h3>
-      <p>${day.main}</p>
+      <div class="editable" contenteditable="true" onblur="updateField(${day.id}, 'main', this.innerText)">${day.main.replace(/\n/g, '<br>')}</div>
     </div>
     <div class="section">
       <h3>路程</h3>
-      <p><span class="highlight">${day.route}</span><br>車程：${day.hours}</p>
+      <div class="editable" contenteditable="true" onblur="updateField(${day.id}, 'route', this.innerText)">${day.route}</div>
+      <div style="margin-top:4px;font-size:0.85rem;">車程：<span class="editable" contenteditable="true" onblur="updateField(${day.id}, 'hours', this.innerText)">${day.hours}</span></div>
       <a class="route-link" href="${day.gmap}" target="_blank" rel="noopener">在 Google Maps 打開路線 →</a>
     </div>
     <div class="section">
       <h3>當地特色美食</h3>
-      <p>${day.food}</p>
+      <div class="editable" contenteditable="true" onblur="updateField(${day.id}, 'food', this.innerText)">${day.food}</div>
     </div>
     ${recsHtml}
     <div class="section hotel-box">
       <h3>酒店情報</h3>
-      <p>${day.hotel}</p>
-      <p style="margin-top:8px;font-size:0.9rem;color:#666;">可加入 YouTube 影片（貼上影片ID）：</p>
-      <input class="youtube-input" type="text" placeholder="YouTube 影片 ID" value="${day.yt}" onchange="updateYt(this, ${day.id})">
-      <div id="yt-${day.id}"></div>
+      <div class="editable" contenteditable="true" onblur="updateField(${day.id}, 'hotel', this.innerText)">${day.hotel}</div>
+      <div style="margin-top:8px;font-size:0.85rem;">YouTube 影片 ID：
+        <input type="text" value="${day.yt || ''}" onchange="updateField(${day.id}, 'yt', this.value)" style="width:60%;padding:4px;border:1px solid #ddd;border-radius:4px;">
+      </div>
+      ${day.yt ? `<iframe style="width:100%;height:150px;margin-top:8px;border-radius:6px;" src="https://www.youtube.com/embed/${day.yt}" frameborder="0" allowfullscreen></iframe>` : ''}
     </div>
   `;
-  if (day.yt) embedYt(day.id, day.yt);
 }
-function updateYt(input, id) {
+function updateField(id, field, value) {
   const day = days.find(d => d.id === id);
-  day.yt = input.value.trim();
-  embedYt(id, day.yt);
+  if (day) day[field] = value.trim();
 }
-function embedYt(id, videoId) {
-  const container = document.getElementById(`yt-${id}`);
-  if (videoId && videoId.length > 5) {
-    container.innerHTML = `<iframe class="yt-embed" src="https://www.youtube.com/embed/${videoId}" frameborder="0" allowfullscreen></iframe>`;
-  } else {
-    container.innerHTML = '';
+function updateRecCat(id, ri, value) {
+  const day = days.find(d => d.id === id);
+  if (day && day.recs[ri]) day.recs[ri].cat = value.trim();
+}
+function updateRecItem(id, ri, ii, value) {
+  const day = days.find(d => d.id === id);
+  if (day && day.recs[ri] && day.recs[ri].items[ii] !== undefined) {
+    day.recs[ri].items[ii] = value.trim();
   }
+}
+function setStatus(msg) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  setTimeout(() => el.textContent = '', 3000);
+}
+async function saveToFirebase() {
+  try {
+    await db.collection('itineraries').doc('family-trip').set({ days, updated: new Date() });
+    setStatus('已儲存');
+  } catch (e) {
+    setStatus('儲存失敗');
+    console.error(e);
+  }
+}
+async function loadFromFirebase() {
+  try {
+    const doc = await db.collection('itineraries').doc('family-trip').get();
+    if (doc.exists) {
+      days = doc.data().days || days;
+      renderButtons();
+      selectDay(currentDayId);
+      setStatus('已載入');
+    } else {
+      setStatus('無儲存資料');
+    }
+  } catch (e) {
+    setStatus('載入失敗');
+    console.error(e);
+  }
+}
+function exportPDF() {
+  const element = document.getElementById('sidebar');
+  const opt = {
+    margin: 10,
+    filename: 'hokkaido-itinerary-2027.pdf',
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  };
+  html2pdf().set(opt).from(element).save();
 }
 window.initMap = initMap;
 renderButtons();
