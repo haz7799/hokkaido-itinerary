@@ -37,7 +37,7 @@
   #map { flex: 1; height: 100vh; }
   h1 { font-size: 1.35rem; margin-bottom: 4px; color: var(--accent-dark); }
   .subtitle { color: var(--muted); font-size: 0.8rem; margin-bottom: 12px; }
-  .toolbar { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .toolbar { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
   .toolbar button {
     padding: 6px 10px; border: 1px solid var(--border); background: #fff; border-radius: 6px;
     cursor: pointer; font-size: 0.8rem;
@@ -67,11 +67,11 @@
   ul { padding-left: 16px; }
   li { margin-bottom: 4px; line-height: 1.4; font-size: 0.88rem; }
   .hotel-box { background: #fff8f0; border-left: 4px solid var(--accent); padding: 10px; border-radius: 6px; }
-  .status { font-size: 0.75rem; color: #27ae60; margin-left: 6px; }
+  .status { font-size: 0.75rem; color: #27ae60; }
   @media (max-width: 900px) {
     #app { flex-direction: column; }
-    #sidebar { width: 100%; height: 50vh; }
-    #map { height: 50vh; }
+    #sidebar { width: 100%; height: 70vh; border-right: none; border-bottom: 1px solid var(--border); }
+    #map { height: 30vh; }
   }
   @media print {
     #map, .toolbar, .day-btn { display: none !important; }
@@ -86,10 +86,8 @@
     <h1>北海道家庭自駕慢遊</h1>
     <div class="subtitle">2027年3月23日 – 28日 · 三人成年人 · CTS進出</div>
     <div class="toolbar">
-      <button onclick="saveToFirebase()">儲存到雲端</button>
-      <button onclick="loadFromFirebase()">從雲端載入</button>
       <button onclick="exportPDF()">匯出 PDF</button>
-      <span class="status" id="status"></span>
+      <span class="status" id="status">同步中...</span>
     </div>
     <div id="day-buttons"></div>
     <div id="details"></div>
@@ -218,6 +216,8 @@ let days = [
 ];
 let map, markers = {}, polylines = [];
 let currentDayId = 23;
+let saveTimer = null;
+let isLoading = false;
 function initMap() {
   map = new google.maps.Map(document.getElementById("map"), {
     center: { lat: 43.0, lng: 142.8 },
@@ -250,6 +250,7 @@ function clearPolylines() {
   polylines = [];
 }
 function highlightPath(pathKeys) {
+  if (!map) return;
   clearPolylines();
   if (!pathKeys || pathKeys.length < 2) {
     if (pathKeys && pathKeys[0] && locations[pathKeys[0]]) {
@@ -321,58 +322,74 @@ function showDetails(day) {
       <div style="margin-top:8px;font-size:0.85rem;">YouTube 影片 ID：
         <input type="text" value="${day.yt || ''}" onchange="updateField(${day.id}, 'yt', this.value)" style="width:60%;padding:4px;border:1px solid #ddd;border-radius:4px;">
       </div>
-      ${day.yt ? `<iframe style="width:100%;height:150px;margin-top:8px;border-radius:6px;" src="https://www.youtube.com/embed/${day.yt}" frameborder="0" allowfullscreen></iframe>` : ''}
+      ${day.yt ? `<iframe style="width:100%;height:140px;margin-top:8px;border-radius:6px;" src="https://www.youtube.com/embed/${day.yt}" frameborder="0" allowfullscreen></iframe>` : ''}
     </div>
   `;
 }
+function scheduleSave() {
+  if (isLoading) return;
+  clearTimeout(saveTimer);
+  setStatus('儲存中...');
+  saveTimer = setTimeout(autoSave, 800);
+}
 function updateField(id, field, value) {
   const day = days.find(d => d.id === id);
-  if (day) day[field] = value.trim();
+  if (day) {
+    day[field] = value.trim();
+    scheduleSave();
+  }
 }
 function updateRecCat(id, ri, value) {
   const day = days.find(d => d.id === id);
-  if (day && day.recs[ri]) day.recs[ri].cat = value.trim();
+  if (day && day.recs[ri]) {
+    day.recs[ri].cat = value.trim();
+    scheduleSave();
+  }
 }
 function updateRecItem(id, ri, ii, value) {
   const day = days.find(d => d.id === id);
   if (day && day.recs[ri] && day.recs[ri].items[ii] !== undefined) {
     day.recs[ri].items[ii] = value.trim();
+    scheduleSave();
   }
 }
 function setStatus(msg) {
-  const el = document.getElementById('status');
-  el.textContent = msg;
-  setTimeout(() => el.textContent = '', 3000);
+  document.getElementById('status').textContent = msg;
 }
-async function saveToFirebase() {
+async function autoSave() {
   try {
     await db.collection('itineraries').doc('family-trip').set({ days, updated: new Date() });
-    setStatus('已儲存');
+    setStatus('已自動同步');
+    setTimeout(() => setStatus(''), 2000);
   } catch (e) {
-    setStatus('儲存失敗');
+    setStatus('同步失敗');
     console.error(e);
   }
 }
 async function loadFromFirebase() {
+  isLoading = true;
   try {
     const doc = await db.collection('itineraries').doc('family-trip').get();
-    if (doc.exists) {
-      days = doc.data().days || days;
+    if (doc.exists && doc.data().days) {
+      days = doc.data().days;
       renderButtons();
       selectDay(currentDayId);
-      setStatus('已載入');
+      setStatus('已載入雲端資料');
+      setTimeout(() => setStatus(''), 2000);
     } else {
-      setStatus('無儲存資料');
+      setStatus('使用預設行程');
+      setTimeout(() => setStatus(''), 2000);
     }
   } catch (e) {
-    setStatus('載入失敗');
+    setStatus('載入失敗，使用預設');
     console.error(e);
   }
+  isLoading = false;
 }
 function exportPDF() {
   const element = document.getElementById('sidebar');
   const opt = {
-    margin: 10,
+    margin: 8,
     filename: 'hokkaido-itinerary-2027.pdf',
     image: { type: 'jpeg', quality: 0.98 },
     html2canvas: { scale: 2 },
@@ -381,8 +398,10 @@ function exportPDF() {
   html2pdf().set(opt).from(element).save();
 }
 window.initMap = initMap;
-renderButtons();
-selectDay(23);
+loadFromFirebase().then(() => {
+  renderButtons();
+  selectDay(currentDayId);
+});
 </script>
 <script async defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDzlXW-GUY2-NWYdR7EGUAjdmEGWqDTnso&callback=initMap"></script>
 </body>
